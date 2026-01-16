@@ -1,0 +1,91 @@
+version: "3.8"
+
+services:
+  # Backend API
+  sodemed-backend:
+    build:
+      context: ./sodemed-monolito
+      dockerfile: Dockerfile
+    container_name: sodemed-backend
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      # Agrega aquí tus variables de entorno del backend
+      # - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/sodemed
+      # - SPRING_DATASOURCE_USERNAME=admin
+      # - SPRING_DATASOURCE_PASSWORD=password
+    networks:
+      - nginx-ssl-net
+    # volumes:
+    #   - ./uploads:/app/uploads  # Para persistir archivos subidos
+
+  # Portal de Clientes
+  sodemed-client:
+    build:
+      context: ./portal-clients-sodemed
+      dockerfile: Dockerfile
+    container_name: angular_app_sodemed_client
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    networks:
+      - nginx-ssl-net
+    depends_on:
+      - sodemed-backend
+
+  # Portal de Administración
+  sodemed-admin:
+    build:
+      context: ./portal-admin-sodemed
+      dockerfile: Dockerfile
+    container_name: angular_app_sodemed_admin
+    restart: unless-stopped
+    ports:
+      - "8082:80"
+    networks:
+      - nginx-ssl-net
+    depends_on:
+      - sodemed-backend
+
+  # Nginx Reverse Proxy con SSL
+  nginx:
+    image: nginx:1.23.3
+    container_name: sodemed-nginx
+    restart: unless-stopped
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./sodemed-ngnix/nginx/conf.d:/etc/nginx/conf.d
+      - ./sodemed-ngnix/certs:/etc/ssl/private
+    networks:
+      - nginx-ssl-net
+    depends_on:
+      - sodemed-client
+      - sodemed-admin
+      - sodemed-backend
+
+  # Base de datos (descomenta si usas PostgreSQL/MySQL)
+  # db:
+  #   image: postgres:15-alpine
+  #   container_name: sodemed-db
+  #   restart: unless-stopped
+  #   environment:
+  #     - POSTGRES_DB=sodemed
+  #     - POSTGRES_USER=admin
+  #     - POSTGRES_PASSWORD=password
+  #   volumes:
+  #     - db-data:/var/lib/postgresql/data
+  #   ports:
+  #     - "5432:5432"
+  #   networks:
+  #     - nginx-ssl-net
+
+networks:
+  nginx-ssl-net:
+    driver: bridge
+
+# volumes:
+#   db-data:
